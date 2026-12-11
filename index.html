@@ -220,4 +220,18 @@ render();(async()=>{db=await claude.use('db');const u=await claude.use('user');i
 db.doc('catalog/main').onSnapshot(s=>{if(s.exists){C=JSON.parse(JSON.stringify(s.data()));for(const k in SEED){C[k]=C[k]||[];SEED[k].forEach(x=>{if(!C[k].some(y=>y.id==x.id))C[k].push(x)})}}render()});U.doc('settings').onSnapshot(s=>{if(s.exists)S={...S,...s.data()};if(s.exists||!s.metadata.fromCache)SR=true;render()});
 U.doc('d-'+dk()).onSnapshot(s=>{D=s.exists?s.data():{entries:[]};render()});db.doc('orders/'+uid).onSnapshot(s=>{O=s.exists?s.data():{list:[]};render()});
 if(admin)db.collection('orders').onSnapshot(s=>{AO=s.docs.map(d=>({uid:d.id,...d.data()}));render()});loadWk();render()})();
+</script><div id="consent" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:536px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;z-index:30;box-shadow:0 8px 24px #0006"><b>Help improve ThaliFit?</b><p class="mut" style="margin:6px 0 10px">We’d like to use Google Analytics to count visits and see which screens are used. Your food diary, weight and goals are never sent.</p><button onclick="setConsent(1)">Allow</button> <button class="o" onclick="setConsent(0)">No thanks</button></div>
+<script>
+const GA='G-6HM4MPYG1M';let gaOn=false;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+function gaLoad(){if(gaOn)return;gaOn=true;const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+GA;document.head.appendChild(s);gtag('js',new Date());gtag('config',GA,{send_page_view:false,anonymize_ip:true});track(tab)}
+function track(t){if(gaOn)gtag('event','page_view',{page_title:t,page_location:location.origin+location.pathname+'#'+t})}
+function ev(n,p){if(gaOn)gtag('event',n,p||{})}
+function getC(){try{return localStorage.getItem('tf:consent')}catch(e){return null}}
+function setConsent(v){try{localStorage.setItem('tf:consent',v?'yes':'no')}catch(e){}document.getElementById('consent').style.display='none';if(v)gaLoad();else if(gaOn){gtag('consent','update',{analytics_storage:'denied'});gaOn=false}render()}
+const _go=go;go=function(t){_go(t);track(t)};
+const _addE=addE;addE=function(e,m){_addE(e,m);ev('log_food',{source:String(e.src||'').split(' ')[0]})};
+const _wi=weighIn;weighIn=function(){_wi();ev('weigh_in')};
+const _pl=place;place=async function(f){const k=cart.kind;await _pl(f);ev('place_order',{kind:k})};
+const _vm=vMore;vMore=function(){return _vm()+`<div class="card row"><b style="flex:1">📊 Share anonymous usage</b><button class="${getC()=='yes'?'':'o'}" onclick="setConsent(${getC()=='yes'?0:1})">${getC()=='yes'?'On':'Off'}</button></div>`};
+getC()=='yes'?gaLoad():getC()==null&&(document.getElementById('consent').style.display='block');
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
