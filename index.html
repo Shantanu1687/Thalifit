@@ -91,7 +91,7 @@ return `<div><b>${m}</b> <span class=mut>${tot(es).k} kcal</span>${es.map(e=>`<d
 async function week(){if(!U)return;let h='',sum=0;for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const s=await U.doc('d-'+dk(d)).get(),t=tot(s.exists?s.data().entries:[]);sum+=t.k;
 h+=`<div class=row><span style="width:48px">${dk(d).slice(5)}</span><div class=bar style="flex:1"><i style="width:${Math.min(100,t.k/S.goal*100)}%"></i></div><span class=mut>${t.k} kcal · ${Math.round(t.p)} g P</span></div>`}WK=h+`<p class=mut>Average ${Math.round(sum/7)} kcal/day</p>`+(S.prof&&sum/7>0&&sum/7<plan(S.prof).floor*0.9?`<div class=warn>Your average is below your safety floor of ${plan(S.prof).floor} kcal. Eating too little can cost muscle and energy — try adding a meal.</div>`:'');render()}
 // ---------- DIARY ----------
-async function saveD(){if(!U)return toast('Sign in to save');await U.doc('d-'+dk()).set({entries:D.entries})}
+async function saveD(){if(!U)return toast('Sign in to save');await U.doc('d-'+DK).set({entries:D.entries})}
 async function saveS(){if(!U)return toast('Sign in to save');await U.doc('settings').set({goal:S.goal,prot:S.prot,saved:S.saved||[],pin:S.pin,prof:S.prof||null,wlog:S.wlog||[],adj:S.adj||0,hist:S.hist||[]});toast('Saved')}
 function addE(e,m=LM){D={entries:[...D.entries,{...e,m,id:Date.now()+''+Math.random().toString(36).slice(2,5)}]};saveD();toast(`Logged ${e.k} kcal to ${m}`);render()}
 function editE(id,g){g=+g;if(!(g>0))return;D={entries:D.entries.map(e=>e.id==id?{...e,...mac(e,g/e.g),g}:e)};saveD();render()}
@@ -171,13 +171,13 @@ PHR=(r.items||[]).map(x=>{const k=C.foods.find(f=>f.id==x.id);return{n:k?k.n:Str
 catch(e){PH=e.code=='not_granted'?'Photo detection was not allowed.':'Couldn’t analyse the photo. Please try again.'}render()}
 // ---------- TODAY ----------
 const MI={Breakfast:'☕',Lunch:'🍱',Dinner:'🍲',Snacks:'🍎'},DN='SMTWTFS',bar=(v,g)=>`<div class=bar><i style="width:${Math.min(100,v/g*100)}%"></i></div>`;
-function vHome(){const t=tot(D.entries),rem=S.goal-t.k,fg=Math.round(S.goal*.3/9),cg=Math.max(0,Math.round((S.goal-S.prot*4-fg*9)/4)),sun=new Date();sun.setDate(sun.getDate()-sun.getDay());let days='';
-for(let i=0;i<7;i++){const d=new Date(sun);d.setDate(sun.getDate()+i);const k=dk(d),td=k==dk(),has=td?D.entries.length:WD[k];days+=`<div class=dc><span class="${td?'b':''}">${DN[i]}</span><i class="${has?'f':''} ${td?'t':''}"></i></div>`}
+function vHome(){const t=tot(D.entries),rem=S.goal-t.k,fg=Math.round(S.goal*.3/9),cg=Math.max(0,Math.round((S.goal-S.prot*4-fg*9)/4)),sun=pd(DK);sun.setDate(sun.getDate()-sun.getDay());let days='';
+for(let i=0;i<7;i++){const d=new Date(sun);d.setDate(sun.getDate()+i);const k=dk(d),td=k==DK,has=td?D.entries.length:WD[k];days+=`<div class=dc style="cursor:pointer;${k>dk()?'opacity:.35':''}" onclick="selDay('${k}')"><span class="${td?'b':''}">${DN[i]}</span><i class="${has?'f':''} ${td?'t':''}"></i></div>`}
 return `${due()&&!WSK?`<div class=ov><div class=card><h3>⚖️ Weekly weigh-in</h3><p>Weigh yourself in the morning before breakfast. We’ll adjust your calories for next week.</p>${wiForm()}<button class=o onclick="WSK=1;render()">Later</button></div></div>`:''}
-<div class=hd><h1>Today</h1><button class=av onclick="go('onb')">👤</button></div><div class=days>${days}<div class=fl>🔥<b>${streak()}</b></div></div>
+<div class=hd><button class=o style="border:0;font-size:24px" onclick=shift(-1) aria-label="Previous day">‹</button><h1 style="flex:1;text-align:center;font-size:${DK==dk()?32:22}px">${DK==dk()?'Today':pd(DK).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</h1>${DK<dk()?`<button class=o style="border:0;font-size:24px" onclick=shift(1) aria-label="Next day">›</button>`:''}<button class=av onclick="go('onb')">👤</button></div><div class=days>${days}<div class=fl>🔥<b>${streak()}</b></div></div>
 <div class="card cal"><div class=mut style="align-self:flex-start">Calories</div>${ring('kc',t.k,S.goal,210,18,`<b class="cnt big2 ${rem<0?'neg':''}" data-k=kn data-v="${Math.abs(rem)}">${RP.kn??0}</b><span class=mut>${rem<0?'cal over':'cal left'}</span>`,rem<0?'var(--warn)':'var(--acc)')}<div class=row style="border:0;justify-content:space-around;width:100%"><div style="text-align:center"><div class=mut>Eaten</div><b class=cnt data-k=ke data-v="${t.k}">${RP.ke??0}</b></div><div style="text-align:center"><div class=mut>Goal</div><b>${S.goal}</b></div></div></div>
 <div class="card m3">${[['Carbs',t.c,cg,'#f59e0b'],['Fat',t.f,fg,'#ec4899'],['Protein',t.p,S.prot,'#22c55e']].map(([l,v,g,col])=>`<div>${ring('r'+l,v,g||1,84,9,`<b>${Math.round(v)}</b><small class=mut>/${g} g</small>`,col)}<div class=mut style="margin-top:4px">${l}</div></div>`).join('')}</div>
-<div class=hd><h3>Meals</h3></div>${MEALS.map(mcard).join('')}<div class=hd><h3>Fits your ${Math.max(rem,0)} cal</h3><button class=o onclick="go('order')">Order</button></div><div class=card>${fits(rem)}</div>`}
+<div class=hd><h3>Meals</h3>${DK!=dk()?`<button class=o onclick="selDay(dk())">Back to today</button>`:''}</div>${MEALS.map(mcard).join('')}<div class=hd><h3>Fits your ${Math.max(rem,0)} cal</h3><button class=o onclick="go('order')">Order</button></div><div class=card>${fits(rem)}</div>`}
 function mcard(m){const es=D.entries.filter(e=>e.m==m),sv=(S.saved||[]).filter(s=>s.m==m);return `<div class=card><div class=row style="border:0"><span style="font-size:22px">${MI[m]}</span><b style="flex:1">${m} ${es.length?`<span class=mut>${tot(es).k} cal</span>`:''}</b><button class=lg onclick="LM='${m}';go('log')">Log</button></div>
 ${es.map(e=>`<div class=row><span style="flex:1">${E(e.n)}</span><input type=number value="${+e.g}" style="width:64px" onchange="editE('${e.id}',this.value)"> g <span class=mut>${e.k} cal</span><button class=o onclick="delE('${e.id}')">✕</button></div>`).join('')}${es.length||sv.length?`<div class=row>${es.length?`<button class=o onclick="saveMeal('${m}')">Save meal</button>`:''}${sv.map((s,i)=>`<button class=o onclick="useMeal('${m}',${i})">+ ${E(s.n)}</button>`).join('')}</div>`:''}</div>`}
 function streak(){let n=0;for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()-i);const has=i?WD[dk(d)]:D.entries.length;if(!has){if(i)break;continue}n++}return n}
@@ -215,10 +215,14 @@ $('#app').innerHTML=`<div class=con><style>main:has(.con){max-width:1100px}.con 
 <div class="card m3"><div><div class=mut>Orders today</div><b class=k>${td.length}</b></div><div><div class=mut>Active now</div><b class=k>${act}</b></div><div><div class=mut>Revenue today</div><b class=k>₹${td.reduce((a,o)=>a+o.total,0)}</b></div></div>
 <div class=row style="border:0">${ATL.map(([k,l])=>`<button class="o tb ${k==AT?'on':''}" onclick="AT='${k}';render()">${l}</button>`).join('')}</div>${vAdmin()}</div>`}
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+let DK=dk();const pd=k=>new Date(k+'T00:00:00');
+function subDay(){const k=DK;if(U)U.doc('d-'+k).onSnapshot(s=>{if(k!=DK)return;D=s.exists?s.data():{entries:[]};render()})}
+function selDay(k){if(k>dk())return;WD[DK]=D.entries.length?1:0;DK=k;D={entries:[]};subDay();render();scrollTo(0,0)}
+function shift(n){const d=pd(DK);d.setDate(d.getDate()+n);selDay(dk(d))}
 // ---------- INIT ----------
 render();(async()=>{db=await claude.use('db');const u=await claude.use('user');if(!db||!u){BT=1;return render()}uid=await u.id();admin=!!(await u.canEdit());U=db.collection('data/users/'+uid);
 db.doc('catalog/main').onSnapshot(s=>{if(s.exists){C=JSON.parse(JSON.stringify(s.data()));for(const k in SEED){C[k]=C[k]||[];SEED[k].forEach(x=>{if(!C[k].some(y=>y.id==x.id))C[k].push(x)})}}render()});U.doc('settings').onSnapshot(s=>{if(s.exists)S={...S,...s.data()};if(s.exists||!s.metadata.fromCache)SR=true;render()});
-U.doc('d-'+dk()).onSnapshot(s=>{D=s.exists?s.data():{entries:[]};render()});db.doc('orders/'+uid).onSnapshot(s=>{O=s.exists?s.data():{list:[]};render()});
+subDay();db.doc('orders/'+uid).onSnapshot(s=>{O=s.exists?s.data():{list:[]};render()});
 if(admin)db.collection('orders').onSnapshot(s=>{AO=s.docs.map(d=>({uid:d.id,...d.data()}));render()});loadWk();render()})();
 </script><div id="consent" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:536px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;z-index:30;box-shadow:0 8px 24px #0006"><b>Help improve ThaliFit?</b><p class="mut" style="margin:6px 0 10px">We’d like to use Google Analytics to count visits and see which screens are used. Your food diary, weight and goals are never sent.</p><button onclick="setConsent(1)">Allow</button> <button class="o" onclick="setConsent(0)">No thanks</button></div>
 <script>
@@ -234,4 +238,26 @@ const _wi=weighIn;weighIn=function(){_wi();ev('weigh_in')};
 const _pl=place;place=async function(f){const k=cart.kind;await _pl(f);ev('place_order',{kind:k})};
 const _vm=vMore;vMore=function(){return _vm()+`<div class="card row"><b style="flex:1">📊 Share anonymous usage</b><button class="${getC()=='yes'?'':'o'}" onclick="setConsent(${getC()=='yes'?0:1})">${getC()=='yes'?'On':'Off'}</button></div>`};
 getC()=='yes'?gaLoad():getC()==null&&(document.getElementById('consent').style.display='block');
+</script><script>
+const SB='https://mbzhxgpoxbntqfulcpxl.supabase.co',SBK='sb_publishable_4TlGfroQZQ8JWYD58Bmc_g_cd4vonAq';
+const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+function devId(){let d=LS.g('tf:dev');if(!d){d='tf-'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));LS.s('tf:dev',d)}return d}
+const shareOn=()=>LS.g('tf:share')=='yes';
+function sendEv(kind,data,day){if(!shareOn())return;let q=[];try{q=JSON.parse(LS.g('tf:q')||'[]')}catch(e){}q.push({device_id:devId(),name:S.prof?.n||null,kind,day:day||dk(),data:data||{}});LS.s('tf:q',JSON.stringify(q.slice(-500)));flush()}
+let flushing=false;async function flush(){if(flushing)return;let q=[];try{q=JSON.parse(LS.g('tf:q')||'[]')}catch(e){}if(!q.length)return;flushing=true;const b=q.slice(0,50);
+try{const r=await fetch(SB+'/rest/v1/events',{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(b)});if(r.ok){const now=JSON.parse(LS.g('tf:q')||'[]');LS.s('tf:q',JSON.stringify(now.slice(b.length)));flushing=false;if(now.length>b.length)flush();return}}catch(e){}flushing=false}
+addEventListener('online',flush);setTimeout(flush,3000);
+const profData=()=>({...S.prof,goal_kcal:S.goal,protein_g:S.prot});
+const PRIV='If you tick this, your name, age, sex, height, weight, goal, the foods you log and your weekly weigh-ins are sent to the ThaliFit owner and stored securely in a database in India (Mumbai). It is used only to understand and improve ThaliFit, and is never sold. Only data from now on is shared. You can turn this off any time in More.';
+function setShare(v){if(!v&&shareOn())sendEv('consent_off',{});LS.s('tf:share',v?'yes':'no');if(v&&S.prof)sendEv('profile',profData());render()}
+function shareCard(){return `<div class=card><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type=checkbox ${shareOn()?'checked':''} onchange="setShare(this.checked)" style="width:22px;height:22px;flex:none;margin-top:2px"><span><b>Share my profile and diary with the ThaliFit owner</b><div class=mut style="margin-top:4px">${PRIV}</div><div class=mut style="margin-top:4px">To delete data already shared, send the owner your data ID: <b>${devId()}</b></div></span></label></div>`}
+const _vh=vHome;vHome=function(){const p=S.prof&&LS.g('tf:share')==null?`<div class=card style="border:1px solid var(--acc)"><b>Share your progress with the ThaliFit owner?</b><p class=mut>${PRIV}</p><button onclick="setShare(true)">Yes, share</button> <button class=o onclick="setShare(false)">No thanks</button></div>`:'';return p+_vh()};
+const _vo=vOnb;vOnb=function(){return _vo()+(S.prof?shareCard():'')};
+const _vm2=vMore;vMore=function(){return _vm2()+shareCard()};
+const _sp=saveProf;saveProf=function(){const b=JSON.stringify(S.prof);_sp();if(JSON.stringify(S.prof)!=b)sendEv('profile',profData())};
+const _a2=addE;addE=function(e,m){_a2(e,m);sendEv('food',{meal:m||LM,name:e.n,grams:e.g,kcal:e.k,protein:e.p,carbs:e.c,fat:e.f,source:e.src},DK)};
+const _um=useMeal;useMeal=function(m,i){const s=(S.saved||[]).filter(x=>x.m==m)[i];_um(m,i);if(s)s.items.forEach(e=>sendEv('food',{meal:m,name:e.n,grams:e.g,kcal:e.k,protein:e.p,carbs:e.c,fat:e.f,source:'Saved meal'},DK))};
+const _ee=editE;editE=function(id,g){const e=D.entries.find(x=>x.id==id);_ee(id,g);if(e&&+g>0)sendEv('food_edit',{name:e.n,old_grams:e.g,new_grams:+g},DK)};
+const _de=delE;delE=function(id){const e=D.entries.find(x=>x.id==id);_de(id);if(e)sendEv('food_delete',{name:e.n,kcal:e.k},DK)};
+const _w2=weighIn;weighIn=function(){const n=(S.wlog||[]).length;_w2();if((S.wlog||[]).length>n){const x=S.hist.at(-1);sendEv('weigh_in',{weight_kg:x.w,new_goal_kcal:x.k,reason:x.why})}};
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
