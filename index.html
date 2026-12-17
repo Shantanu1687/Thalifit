@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="ThaliFit">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#030306" id="meta-theme-color">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 :root,
 :root[data-theme="neon"]{
@@ -463,6 +464,32 @@ input:focus,select:focus{
 }
 .spark svg{width:15px;height:15px;flex:none}
 
+/* Google Auth & Cloud Sync UI */
+.gbtn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;min-height:44px;padding:10px 18px;
+  background:#ffffff;color:#111827;border:1px solid rgba(15,23,42,0.14);
+  border-radius:999px;font:600 14px/1.2 inherit;
+  box-shadow:0 4px 16px rgba(0,0,0,0.22);
+}
+.gbtn:hover{background:#f8fafc;box-shadow:0 6px 20px rgba(0,0,0,0.28)}
+.gbtn svg{width:18px;height:18px;flex:none}
+.sync-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;
+  background:var(--nav-bg);border:1px solid var(--line-strong);color:var(--fg);
+  cursor:pointer;min-height:30px;box-shadow:none;
+}
+.sync-chip:hover{border-color:var(--pill-border);background:var(--pill-on);transform:none;box-shadow:none}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
+.sync-dot.off{background:var(--mut);box-shadow:none}
+.sync-dot.busy{background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+.av-img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.auth-card{
+  background:radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--acc) 18%, transparent), transparent 70%), var(--card);
+  border-color:color-mix(in srgb, var(--acc) 28%, var(--line));
+}
+
 @media (prefers-reduced-motion:reduce){
   .rg,button,.card,.kit{transition:none}
 }
@@ -475,7 +502,7 @@ input:focus,select:focus{
   const snap=(p,v)=>({id:p.split('/').pop(),exists:v!=null,data:()=>v,metadata:{fromCache:false}});
   const col=c=>{try{return{docs:Object.keys(localStorage).filter(k=>k.startsWith(K+c+'/')&&!k.slice((K+c+'/').length).includes('/')).map(k=>snap(k.slice(K.length),read(k.slice(K.length))))}}catch(e){return{docs:[]}}};
   const fire=p=>{(subs[p]||[]).forEach(f=>f(snap(p,read(p))));const c=p.slice(0,p.lastIndexOf('/'));(subs['c:'+c]||[]).forEach(f=>f(col(c)))};
-  const doc=p=>({get:async()=>snap(p,read(p)),set:async v=>{try{localStorage.setItem(K+p,JSON.stringify(v))}catch(e){}fire(p)},onSnapshot:f=>{(subs[p]=subs[p]||[]).push(f);setTimeout(()=>f(snap(p,read(p))));return()=>{}}});
+  const doc=p=>({get:async()=>snap(p,read(p)),set:async v=>{try{localStorage.setItem(K+p,JSON.stringify(v))}catch(e){}fire(p);if(window._cloudPush)window._cloudPush(p,v)},onSnapshot:f=>{(subs[p]=subs[p]||[]).push(f);setTimeout(()=>f(snap(p,read(p))));return()=>{}}});
   const db={doc,collection:c=>({doc:id=>doc(c+'/'+id),onSnapshot:f=>{(subs['c:'+c]=subs['c:'+c]||[]).push(f);setTimeout(()=>f(col(c)));return()=>{}}})};
   const user={id:async()=>'me',canEdit:async()=>true,isOwner:async()=>true};
   window.claude={use:async n=>n=='db'?db:n=='user'?user:null};
@@ -544,6 +571,9 @@ input:focus,select:focus{
     const m=document.getElementById('meta-theme-color');
     if(m)m.content=THEME_META[t];
     try{localStorage.setItem('tf:theme',t);}catch(e){}
+    if(typeof AUTH_USER!=='undefined'&&AUTH_USER&&typeof SUPA!=='undefined'&&SUPA){
+      SUPA.from('user_state').upsert({user_id:AUTH_USER.id,doc_key:'theme',value:t,updated_at:new Date().toISOString()},{onConflict:'user_id,doc_key'}).catch(()=>{});
+    }
     window.setWaveTab(curTab);
     if(typeof render==='function')render();
   };
@@ -706,6 +736,139 @@ function sparkSVG(){
   return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="spg" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#4f8cff"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path d="M12 2C12.8 7.6 16.4 11.2 22 12C16.4 12.8 12.8 16.4 12 22C11.2 16.4 7.6 12.8 2 12C7.6 11.2 11.2 7.6 12 2Z" fill="url(#spg)"/></svg>`;
 }
 
+function googleSVG(){
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#34A853" d="M3.5 7.4l3.2 2.3C7.6 7.5 9.6 6 12 6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4c-3.7 0-6.9 2.1-8.5 5z"/><path fill="#FBBC05" d="M12 21.6c2.6 0 4.8-.9 6.4-2.4l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.3 2.5c1.6 3.2 4.9 5.5 8.9 5.5z"/><path fill="#4285F4" d="M21.2 12.2c0-.7-.1-1.3-.2-2H12v3.9h5.5c-.3 1.4-1.1 2.5-2.1 3.2l3 2.5c1.8-1.6 2.8-4.1 2.8-7.6z"/></svg>`;
+}
+
+// ---------- GOOGLE SIGN-IN & SUPABASE CLOUD SYNC ----------
+let AUTH_USER=null, SYNC_STATE='idle', SUPA=null;
+function syncKeyFromPath(p){
+  if(p==='data/users/me/settings')return 'settings';
+  if(p.startsWith('data/users/me/d-'))return p.slice('data/users/me/'.length);
+  if(p==='orders/me')return 'orders';
+  return null;
+}
+function pathFromSyncKey(k){
+  if(k==='settings')return 'data/users/me/settings';
+  if(k.startsWith('d-'))return 'data/users/me/'+k;
+  if(k==='orders')return 'orders/me';
+  return null;
+}
+function initSupa(){
+  if(SUPA)return SUPA;
+  if(!window.supabase||!window.supabase.createClient)return null;
+  try{
+    SUPA=window.supabase.createClient('https://mbzhxgpoxbntqfulcpxl.supabase.co','sb_publishable_4TlGfroQZQ8JWYD58Bmc_g_cd4vonAq',{
+      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+    });
+    return SUPA;
+  }catch(e){return null}
+}
+async function signInGoogle(){
+  const sb=initSupa();
+  if(!sb)return toast('Cloud sign-in unavailable offline');
+  if(!location.protocol.startsWith('http'))return toast('Open ThaliFit on your GitHub Pages URL to sign in with Google');
+  const redirectTo=location.origin+location.pathname;
+  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo,queryParams:{prompt:'select_account'}}});
+  if(error)toast('Sign-in failed: '+error.message);
+}
+async function signOutGoogle(){
+  const sb=initSupa();
+  if(sb)await sb.auth.signOut().catch(()=>{});
+  AUTH_USER=null;SYNC_STATE='idle';
+  toast('Signed out (local copy kept on this device)');
+  render();
+}
+window._cloudPush=async function(path,val){
+  if(!AUTH_USER||!SUPA)return;
+  const k=syncKeyFromPath(path);
+  if(!k)return;
+  SYNC_STATE='syncing';
+  try{
+    const {error}=await SUPA.from('user_state').upsert({
+      user_id:AUTH_USER.id,
+      doc_key:k,
+      value:val,
+      updated_at:new Date().toISOString()
+    },{onConflict:'user_id,doc_key'});
+    SYNC_STATE=error?'error':'synced';
+  }catch(e){SYNC_STATE='error'}
+};
+async function syncFromCloud(manual){
+  if(!AUTH_USER||!SUPA)return;
+  SYNC_STATE='syncing';render();
+  try{
+    const {data,error}=await SUPA.from('user_state').select('doc_key,value,updated_at').eq('user_id',AUTH_USER.id);
+    if(error){
+      SYNC_STATE='error';
+      if(manual)toast('Sync error: check user_state table in Supabase');
+      render();return;
+    }
+    const cloudMap={};
+    (data||[]).forEach(r=>{cloudMap[r.doc_key]=r.value});
+    // 1. Hydrate localStorage from cloud docs
+    for(const [k,val] of Object.entries(cloudMap)){
+      if(k==='theme'&&window.setTheme){
+        try{localStorage.setItem('tf:theme',val)}catch(e){}
+        document.documentElement.setAttribute('data-theme',val);
+        continue;
+      }
+      const p=pathFromSyncKey(k);
+      if(p){try{localStorage.setItem('tf:'+p,JSON.stringify(val))}catch(e){}}
+    }
+    // 2. Push any local-only docs that aren't in cloud yet (zero data loss on first sign-in)
+    const upserts=[];
+    try{
+      for(const lk of Object.keys(localStorage)){
+        if(!lk.startsWith('tf:'))continue;
+        const p=lk.slice(3),ck=syncKeyFromPath(p);
+        if(ck&&!(ck in cloudMap)){
+          const v=JSON.parse(localStorage.getItem(lk));
+          if(v!=null)upserts.push({user_id:AUTH_USER.id,doc_key:ck,value:v,updated_at:new Date().toISOString()});
+        }
+      }
+    }catch(e){}
+    if(upserts.length){
+      await SUPA.from('user_state').upsert(upserts,{onConflict:'user_id,doc_key'});
+    }
+    // 3. Reload active state from hydrated storage
+    if(U){
+      const ss=await U.doc('settings').get();
+      if(ss.exists){S={...S,...ss.data()};SR=true}
+      const ds=await U.doc('d-'+DK).get();
+      D=ds.exists?ds.data():{entries:[]};
+      const os=await db.doc('orders/'+uid).get();
+      O=os.exists?os.data():{list:[]};
+      await loadWk();
+    }
+    SYNC_STATE='synced';
+    if(manual)toast('Synced with your Google account');
+    render();
+  }catch(e){
+    SYNC_STATE='error';
+    if(manual)toast('Could not sync right now');
+    render();
+  }
+}
+function syncBadge(){
+  if(AUTH_USER){
+    const dot=SYNC_STATE==='syncing'?'busy':SYNC_STATE==='error'?'off':'';
+    const lbl=SYNC_STATE==='syncing'?'Syncing…':SYNC_STATE==='error'?'Retry sync':'Synced';
+    return `<button type="button" class="sync-chip" onclick="syncFromCloud(true)" title="${E(AUTH_USER.email||'Signed in')}"><span class="sync-dot ${dot}"></span>${lbl}</button>`;
+  }
+  return `<button type="button" class="sync-chip" onclick="signInGoogle()" title="Sign in with Google to sync across devices"><span class="sync-dot off"></span>Sign in</button>`;
+}
+function authCard(){
+  if(AUTH_USER){
+    const name=AUTH_USER.user_metadata?.full_name||AUTH_USER.email||'Google Account';
+    const pic=AUTH_USER.user_metadata?.avatar_url;
+    const status=SYNC_STATE==='synced'?'Cloud sync active across all your devices':SYNC_STATE==='syncing'?'Syncing your diary…':'Tap Sync now to finish setup (needs user_state table)';
+    return `<div class="card auth-card"><div class="row" style="border:0;padding:0"><div class="av" style="overflow:hidden">${pic?`<img class="av-img" src="${E(pic)}" alt="">`:'👤'}</div><div style="flex:1;min-width:0"><b>${E(name)}</b><div class="mut" style="overflow:hidden;text-overflow:ellipsis">${E(AUTH_USER.email||'')}</div></div><span class="tag">${SYNC_STATE==='synced'?'Synced ✓':SYNC_STATE}</span></div><p class="mut" style="margin:10px 0 12px">${status}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="syncFromCloud(true)">Sync now</button><button class="o" onclick="signOutGoogle()">Sign out</button></div></div>`;
+  }
+  return `<div class="card auth-card"><h3>☁️ Sync across devices</h3><p class="mut" style="margin:0 0 12px">Sign in with your Gmail / Google account to back up your profile, food diary, streak, and weight chart — and pick up right where you left off on any phone or laptop.</p><button type="button" class="gbtn" onclick="signInGoogle()">${googleSVG()}<span>Continue with Google</span></button></div>`;
+}
+
+
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2500)}
 function go(t){if(t!=tab)HS.push([tab,OS]);if(HS.length>25)HS.shift();tab=t;if(window.setWaveTab)window.setWaveTab(t);render();scrollTo(0,0)}
 function render(){
@@ -803,7 +966,7 @@ async function setSt(u,oid,st){const d=AO.find(x=>x.uid==u);await db.doc('orders
 // ---------- ACCOUNT & GOAL ----------
 const ACT=[['Mostly sitting',1.2],['Light (walks, 1–3 workouts/wk)',1.375],['Moderate (3–5 workouts/wk)',1.55],['Very active',1.725]],GL={lose:'Lose weight',maintain:'Maintain weight',gain:'Gain weight'};
 function vLogin(){return `<section style="text-align:center;padding:36px 20px"><div style="margin-bottom:12px">${sparkSVG()}</div><h2>Welcome to ThaliFit</h2><p class="mut">${BT?'Couldn’t open storage on this device. Please reopen the app.':'Loading ThaliFit…'}</p></section>`}
-function vOnb(){const p=S.prof||{};return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span class="spark">${sparkSVG()} ThaliFit</span>${themeSwitcher()}</div><section><h3>${p.w?'Edit your profile &amp; goal':'Create your account'}</h3><p class="mut">Your profile is saved privately on this device.</p><div class="fm">Name<input id="pn" placeholder="e.g. Shantanu" value="${E(p.n)}">Age<input id="pa" type="number" inputmode="numeric" placeholder="22" value="${+p.a||''}">Sex<select id="ps"><option value="m">Male</option><option value="f" ${p.s=='f'?'selected':''}>Female</option></select>Height (cm)<input id="ph" type="number" placeholder="175" value="${+p.h||''}">Weight (kg)<input id="pw" type="number" placeholder="72" value="${+p.w||''}">Activity<select id="pact">${ACT.map(([l,v])=>`<option value="${v}" ${v==p.act?'selected':''}>${l}</option>`).join('')}</select>My goal<select id="pg">${Object.entries(GL).map(([k,l])=>`<option value="${k}" ${k==p.g?'selected':''}>${l}</option>`).join('')}</select></div><button onclick="saveProf()">Calculate my plan</button> ${p.w?`<button class="o" onclick="go('home')">Cancel</button>`:''}</section>`}
+function vOnb(){const p=S.prof||{};return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span class="spark">${sparkSVG()} ThaliFit</span>${themeSwitcher()}</div>${authCard()}<section><h3>${p.w?'Edit your profile &amp; goal':'Create your account'}</h3><p class="mut">Your profile is saved privately on this device.</p><div class="fm">Name<input id="pn" placeholder="e.g. Shantanu" value="${E(p.n)}">Age<input id="pa" type="number" inputmode="numeric" placeholder="22" value="${+p.a||''}">Sex<select id="ps"><option value="m">Male</option><option value="f" ${p.s=='f'?'selected':''}>Female</option></select>Height (cm)<input id="ph" type="number" placeholder="175" value="${+p.h||''}">Weight (kg)<input id="pw" type="number" placeholder="72" value="${+p.w||''}">Activity<select id="pact">${ACT.map(([l,v])=>`<option value="${v}" ${v==p.act?'selected':''}>${l}</option>`).join('')}</select>My goal<select id="pg">${Object.entries(GL).map(([k,l])=>`<option value="${k}" ${k==p.g?'selected':''}>${l}</option>`).join('')}</select></div><button onclick="saveProf()">Calculate my plan</button> ${p.w?`<button class="o" onclick="go('home')">Cancel</button>`:''}</section>`}
 function plan(p){const bmr=10*p.w+6.25*p.h-5*p.a+(p.s=='m'?5:-161),tdee=bmr*p.act,bmi=p.w/(p.h/100)**2,floor=Math.max(Math.round(bmr/10)*10,p.s=='m'?1500:1200),notes=[];let g=p.g,k=tdee;
 if(p.a<18&&g!='maintain'){notes.push('Under 18: we don’t set a deficit or surplus. Please plan weight changes with a doctor.');g='maintain'}
 if(g=='lose'&&bmi<18.5){notes.push(`Your BMI is ${r1(bmi)} (underweight), so weight loss is switched off. Showing maintenance instead.`);g='maintain'}
@@ -824,8 +987,8 @@ const MI={Breakfast:'☕',Lunch:'🍱',Dinner:'🍲',Snacks:'🍎'},DN='SMTWTFS'
 function vHome(){const t=tot(D.entries),rem=S.goal-t.k,fg=Math.round(S.goal*.3/9),cg=Math.max(0,Math.round((S.goal-S.prot*4-fg*9)/4)),sun=pd(DK);sun.setDate(sun.getDate()-sun.getDay());let days='';
 for(let i=0;i<7;i++){const d=new Date(sun);d.setDate(sun.getDate()+i);const k=dk(d),td=k==DK,has=td?D.entries.length:WD[k];days+=`<div class="dc" style="cursor:pointer;${k>dk()?'opacity:.35':''}" onclick="selDay('${k}')"><span class="${td?'b':''}">${DN[i]}</span><i class="${has?'f':''} ${td?'t':''}"></i></div>`}
 return `${due()&&!WSK?`<div class="ov"><div class="card"><h3>⚖️ Weekly weigh-in</h3><p>Weigh yourself in the morning before breakfast. We’ll adjust your calories for next week.</p>${wiForm()}<button class="o" onclick="WSK=1;render()">Later</button></div></div>`:''}
-<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><span class="spark">${sparkSVG()} ThaliFit</span>${themeSwitcher()}</div>
-<div class="hd"><button class="o" style="border:0;font-size:24px;padding:4px 10px" onclick="shift(-1)" aria-label="Previous day">‹</button><h1 style="flex:1;text-align:center;font-size:${DK==dk()?28:20}px">${DK==dk()?(S.prof?.n?'Hi '+E(S.prof.n):'Today'):pd(DK).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</h1>${DK<dk()?`<button class="o" style="border:0;font-size:24px;padding:4px 10px" onclick="shift(1)" aria-label="Next day">›</button>`:''}<button class="av" onclick="go('onb')" aria-label="Profile">👤</button></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="spark">${sparkSVG()} ThaliFit ${syncBadge()}</span>${themeSwitcher()}</div>
+<div class="hd"><button class="o" style="border:0;font-size:24px;padding:4px 10px" onclick="shift(-1)" aria-label="Previous day">‹</button><h1 style="flex:1;text-align:center;font-size:${DK==dk()?28:20}px">${DK==dk()?(S.prof?.n?'Hi '+E(S.prof.n):'Today'):pd(DK).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</h1>${DK<dk()?`<button class="o" style="border:0;font-size:24px;padding:4px 10px" onclick="shift(1)" aria-label="Next day">›</button>`:''}<button class="av" style="overflow:hidden" onclick="go('onb')" aria-label="Profile">${AUTH_USER?.user_metadata?.avatar_url?`<img class="av-img" src="${E(AUTH_USER.user_metadata.avatar_url)}" alt="">`:'👤'}</button></div>
 <div class="days">${days}<div class="fl">🔥<b>${streak()}</b></div></div>
 <div class="card cal"><div style="display:flex;justify-content:space-between;align-items:center;width:100%"><span class="mut">Calories</span><span class="tag">${DK==dk()?'Today':DK}</span></div>${ring('kc',t.k,S.goal,214,16,`<b class="cnt big2 ${rem<0?'neg':''}" data-k="kn" data-v="${Math.abs(rem)}">${RP.kn??0}</b><span class="mut" style="margin-top:4px">${rem<0?'cal over':'cal left'}</span>`,rem<0?'var(--warn)':'grad')}<div class="row" style="border:0;justify-content:space-around;width:100%;padding-top:4px"><div style="text-align:center"><div class="mut">Eaten</div><b class="cnt" data-k="ke" data-v="${t.k}">${RP.ke??0}</b></div><div style="text-align:center"><div class="mut">Goal</div><b>${S.goal}</b></div><div style="text-align:center"><div class="mut">Protein</div><b>${Math.round(t.p)}/${S.prot}g</b></div></div></div>
 <div class="card m3">${[['Carbs',t.c,cg,'#38bdf8'],['Fat',t.f,fg,'#a855f7'],['Protein',t.p,S.prot,'#22c55e']].map(([l,v,g,col])=>`<div>${ring('r'+l,v,g||1,84,8,`<b>${Math.round(v)}</b><small class="mut">/${g}g</small>`,col)}<div class="mut" style="margin-top:6px;font-weight:600">${l}</div></div>`).join('')}</div>
@@ -850,7 +1013,7 @@ return `<svg viewBox="0 0 300 120" style="width:100%"><polyline points="${pts}" 
 function vProg(){const p=S.prof;if(!p)return '';const wl=S.wlog||[],st=wl[0]?.w??p.w,l=wl.at(-1),nx=l?new Date(l.t+7*864e5).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}):'';
 return `<div class="hd"><h1>Progress</h1></div><div class="card"><div class="mut">Current weight · ${GL[plan(p).g]}</div><div class="row" style="border:0"><b class="k" style="flex:1">${p.w} kg</b><span class="mut">${p.w-st<=0?'':'+'}${r1(p.w-st)} kg since start</span></div>${chart(wl)}${due()?'<div class="warn">⚖️ Your weekly weigh-in is due</div>'+wiForm():`<p class="mut">Next weigh-in: ${nx}</p>`}</div>
 <div class="card"><h3>Weekly calorie adjustments</h3>${(S.hist||[]).slice(-8).reverse().map(h=>`<div class="row"><span style="flex:1">${E(h.d)} · ${h.w} kg</span><b>${h.k} cal</b><div class="mut" style="width:100%">${E(h.why)}</div></div>`).join('')||'<p class="mut">After each weekly weigh-in your target is updated here.</p>'}</div>${planCard()}<section><h3>Calories this week</h3>${WK||'<button class="o" onclick="week()">Show weekly summary</button>'}</section>`}
-function vMore(){return `<div class="hd"><h1>More</h1></div><div class="card row" style="justify-content:space-between"><b>🎨 App Theme</b>${themeSwitcher()}</div>`+[['log','📷 Photo &amp; search log'],['recipes','🍳 Recipes'],['orders','📦 My orders'],['onb','👤 Profile &amp; goal']].map(([k,l])=>`<div class="card row" style="cursor:pointer" onclick="go('${k}')"><b style="flex:1">${l}</b><span class="mut">›</span></div>`).join('')}
+function vMore(){return `<div class="hd"><h1>More</h1></div>${authCard()}<div class="card row" style="justify-content:space-between"><b>🎨 App Theme</b>${themeSwitcher()}</div>`+[['log','📷 Photo &amp; search log'],['recipes','🍳 Recipes'],['orders','📦 My orders'],['onb','👤 Profile &amp; goal']].map(([k,l])=>`<div class="card row" style="cursor:pointer" onclick="go('${k}')"><b style="flex:1">${l}</b><span class="mut">›</span></div>`).join('')}
 
 // ---------- DELIVERY ----------
 function de(n){n=n.toLowerCase();return n.includes('thali')?'🍱':n.includes('chicken')?'🍗':n.includes('egg')?'🥚':n.includes('bowl')?'🥗':n.includes('poha')?'🍚':n.includes('rajma')?'🍛':n.includes('chilla')?'🥞':'🍽️'}
@@ -887,7 +1050,23 @@ render();(async()=>{db=await claude.use('db');const u=await claude.use('user');i
 db.doc('catalog/main').onSnapshot(s=>{if(s.exists){C=JSON.parse(JSON.stringify(s.data()));for(const k in SEED){C[k]=C[k]||[];SEED[k].forEach(x=>{if(!C[k].some(y=>y.id==x.id))C[k].push(x)})}}render()});
 U.doc('settings').onSnapshot(s=>{if(s.exists)S={...S,...s.data()};if(s.exists||!s.metadata.fromCache)SR=true;render()});
 subDay();db.doc('orders/'+uid).onSnapshot(s=>{O=s.exists?s.data():{list:[]};render()});
-if(admin)db.collection('orders').onSnapshot(s=>{AO=s.docs.map(d=>({uid:d.id,...d.data()}));render()});loadWk();render()})();
+if(admin)db.collection('orders').onSnapshot(s=>{AO=s.docs.map(d=>({uid:d.id,...d.data()}));render()});loadWk();render();
+const sb=initSupa();
+if(sb){
+  sb.auth.getSession().then(({data})=>{
+    if(data?.session?.user){
+      AUTH_USER=data.session.user;
+      if(location.hash&&(location.hash.includes('access_token')||location.hash.includes('error')))history.replaceState(null,'',location.pathname+location.search);
+      syncFromCloud(false);
+    }
+  }).catch(()=>{});
+  sb.auth.onAuthStateChange((ev,session)=>{
+    const prev=AUTH_USER?.id||null;
+    AUTH_USER=session?.user||null;
+    if(AUTH_USER&&AUTH_USER.id!==prev){syncFromCloud(false)}
+    else if(!AUTH_USER&&prev){SYNC_STATE='idle';render()}
+  });
+}})();
 </script>
 
 <div id="consent" style="display:none;position:fixed;left:14px;right:14px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:532px;margin:auto;background:var(--card-solid);border:1px solid var(--line-strong);border-radius:20px;padding:16px;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,0.6)">
