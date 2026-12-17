@@ -826,6 +826,42 @@ input[type="range"].neon-range::-moz-range-thumb{
   background:var(--card);border:1px solid var(--line);flex:none;
 }
 
+
+/* === STEP-BY-STEP AI KEY & SCAN DROPDOWN === */
+.ai-guide{
+  margin-top:12px;
+  border-radius:16px;
+  background:var(--input-bg);
+  border:1px solid var(--line-strong);
+  overflow:hidden;
+}
+.ai-guide summary{
+  list-style:none;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 14px;
+  cursor:pointer;
+  font-size:13px;font-weight:700;color:var(--fg);
+  user-select:none;
+}
+.ai-guide summary::-webkit-details-marker{display:none}
+.ai-guide summary::after{
+  content:"▾";font-size:14px;color:var(--acc);
+  transition:transform .2s ease;
+}
+.ai-guide[open] summary::after{transform:rotate(180deg)}
+.ai-guide-body{
+  padding:0 14px 14px;
+  border-top:1px solid var(--line);
+  font-size:13px;line-height:1.5;color:var(--mut);
+}
+.ai-guide-body h4{
+  margin:12px 0 6px;font-size:12px;font-weight:700;
+  text-transform:uppercase;letter-spacing:0.06em;color:var(--acc);
+}
+.ai-guide-body ol{margin:0;padding-left:18px}
+.ai-guide-body li{margin-bottom:5px}
+.ai-guide-body b{color:var(--fg)}
+
 </style>
 <script>
 (function(){
@@ -1531,11 +1567,28 @@ function vScanner(){
     </section>`;
   }
   const hasKey=!!getAIKey();
+  const aiGuide=`<details class="ai-guide">
+    <summary>❓ Step-by-step: How to get a free API key &amp; scan food</summary>
+    <div class="ai-guide-body">
+      <h4>1. Get your free Gemini API key (30 sec)</h4>
+      <ol>
+        <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc);font-weight:600">Google AI Studio</a> and sign in with your Gmail account.</li>
+        <li>Tap <b>Create API key</b> (choose the default project if asked) and tap <b>Copy</b> — it starts with <code>AIza…</code>.</li>
+        <li>Come back to ThaliFit, paste the key in the box above, and tap <b>Save</b>. It stays private on your device only.</li>
+      </ol>
+      <h4>2. How to scan any meal or pack</h4>
+      <ol>
+        <li>Choose <b>Breakfast, Lunch, Dinner, or Snacks</b> from the meal selector at the top right.</li>
+        <li>Tap <b>📷 Snap plate or label</b> and click a clear photo of your thali/bowl (e.g. sheera, poha, dal-roti) or the <b>Nutrition Facts</b> table on the back of a pack.</li>
+        <li>Check the detected foods, tweak the grams if needed, and tap <b>Log all</b>.</li>
+      </ol>
+    </div>
+  </details>`;
   const keyUI=(!hasKey||AI_KEY_EDIT)
     ?`<div class="scan-prod" style="margin-top:8px">
       <b>Connect free Gemini AI Vision</b>
-      <p class="mut" style="margin:4px 0 10px">Paste a free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Google AI Studio</a> to scan Indian plates &amp; nutrition labels. Saved privately only on your device.</p>
-      <div style="display:flex;gap:8px"><input id="gkey-in" type="password" placeholder="AIza…" value="${E(getAIKey())}" style="flex:1"><button type="button" onclick="saveAIKey()">Save</button>${hasKey?`<button type="button" class="o" onclick="AI_KEY_EDIT=false;render()">Cancel</button>`:''}</div>
+      <p class="mut" style="margin:4px 0 10px">Paste your free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc);font-weight:600">Google AI Studio</a> to scan Indian plates &amp; nutrition labels.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="gkey-in" type="password" placeholder="Paste key (AIza…)" value="${E(getAIKey())}" style="flex:1;min-width:160px"><button type="button" onclick="saveAIKey()">Save</button>${hasKey?`<button type="button" class="o" onclick="AI_KEY_EDIT=false;render()">Cancel</button>`:''}</div>
     </div>`
     :`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <label class="lbl">📷 Snap plate or label<input type="file" accept="image/*" capture="environment" hidden onchange="snap(this.files[0])"></label>
@@ -1544,6 +1597,7 @@ function vScanner(){
   return `<section>${header}
     <p class="mut" style="margin:0 0 10px">Take a photo of your thali, home-cooked plate, or a pack’s Nutrition Facts table — AI estimates foods and macros for you to check.</p>
     ${keyUI}
+    ${aiGuide}
     ${vPhoto()}
   </section>`;
 }
