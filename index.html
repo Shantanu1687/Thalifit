@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%230b0e1a'/%3E%3Ccircle cx='18' cy='18' r='14' fill='none' stroke='%23ffffff' stroke-opacity='0.16' stroke-width='3'/%3E%3Ccircle cx='18' cy='18' r='14' fill='none' stroke='%23ff8a3d' stroke-width='3' stroke-linecap='round' stroke-dasharray='64 26' transform='rotate(-90 18 18)'/%3E%3Cpath d='M9.5 18.5h17c0 4.6-3.6 7.8-8.5 7.8s-8.5-3.2-8.5-7.8z' fill='%23fff8f1'/%3E%3Crect x='14' y='26.8' width='8' height='1.8' rx='.9' fill='%23ffb347'/%3E%3Cpath d='M14 15.6c0-1.6 1.2-2.2 1.2-3.6M18 15c0-1.8 1.2-2.4 1.2-4M22 15.6c0-1.6 1.2-2.2 1.2-3.6' stroke='%23ffb347' stroke-width='1.7' stroke-linecap='round' fill='none'/%3E%3Cpath d='M26.2 4.6c3.2.2 5.4 2.6 5.2 5.8-3.2-.2-5.4-2.6-5.2-5.8z' fill='%2322c55e'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -726,6 +727,71 @@ input[type="range"].neon-range::-moz-range-thumb{
 }
 .adj-pill:last-child{margin-bottom:0}
 
+
+/* === REAL-APP AUTH CARD (GOOGLE + EMAIL LOGIN/SIGNUP) === */
+.auth-box{
+  max-width:392px;
+  margin:18px auto 0;
+  padding:20px 18px 18px;
+  border-radius:26px;
+  background:var(--card);
+  backdrop-filter:blur(26px) saturate(165%);
+  -webkit-backdrop-filter:blur(26px) saturate(165%);
+  border:1px solid var(--line-strong);
+  box-shadow:var(--shadow);
+  text-align:left;
+}
+.auth-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:4px;
+  padding:4px;border-radius:999px;
+  background:var(--input-bg);border:1px solid var(--line);
+  margin-bottom:16px;
+}
+.auth-tabs button{
+  min-height:36px;padding:6px 12px;font-size:13px;font-weight:700;
+  background:transparent;color:var(--mut);border:0;box-shadow:none;
+}
+.auth-tabs button:hover{transform:none;color:var(--fg);box-shadow:none}
+.auth-tabs button.on{
+  background:linear-gradient(135deg, var(--acc), var(--acc2));
+  color:#fff;box-shadow:0 3px 12px var(--glow);
+}
+.auth-div{
+  display:flex;align-items:center;gap:10px;
+  margin:14px 0;color:var(--mut);font-size:12px;font-weight:600;
+}
+.auth-div::before,.auth-div::after{
+  content:"";flex:1;height:1px;background:var(--line-strong);
+}
+.auth-field{margin-bottom:10px}
+.auth-field input{
+  width:100%;min-height:44px;padding:10px 14px;border-radius:14px;font-size:14px;
+}
+.auth-submit{
+  width:100%;min-height:46px;font-size:15px;font-weight:700;margin-top:4px;
+}
+.auth-msg{
+  font-size:13px;line-height:1.4;padding:10px 12px;border-radius:14px;margin-bottom:10px;
+}
+.auth-msg.err{background:rgba(255,92,124,0.14);color:#fb7185;border:1px solid rgba(255,92,124,0.34)}
+.auth-msg.ok{background:rgba(34,197,94,0.14);color:#4ade80;border:1px solid rgba(34,197,94,0.34)}
+:root[data-theme="light"] .auth-msg.err{color:#be123c}
+:root[data-theme="light"] .auth-msg.ok{color:#15803d}
+.auth-link{
+  background:none;border:0;box-shadow:none;color:var(--mut);
+  font-size:12px;font-weight:600;min-height:28px;padding:4px 8px;
+}
+.auth-link:hover{color:var(--fg);transform:none;box-shadow:none}
+.spark svg{width:20px;height:20px;flex:none}
+.gate-emblem{
+  width:76px;height:76px;margin:0 auto 14px;
+  border-radius:24px;
+  background:radial-gradient(120% 120% at 30% 20%, rgba(255,138,61,0.24), rgba(79,140,255,0.20));
+  border:1px solid rgba(255,179,71,0.36);
+  box-shadow:0 0 42px rgba(255,138,61,0.32), 0 0 24px var(--glow), inset 0 1px 0 rgba(255,255,255,0.22);
+}
+.gate-emblem svg{width:48px;height:48px}
+
 </style>
 <script>
 (function(){
@@ -966,7 +1032,34 @@ function themeSwitcher(){
 }
 
 function sparkSVG(){
-  return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="spg" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#4f8cff"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path d="M12 2C12.8 7.6 16.4 11.2 22 12C16.4 12.8 12.8 16.4 12 22C11.2 16.4 7.6 12.8 2 12C7.6 11.2 11.2 7.6 12 2Z" fill="url(#spg)"/></svg>`;
+  return `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="tfRing" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFB347"/>
+        <stop offset="52%" stop-color="#FF8A3D"/>
+        <stop offset="100%" stop-color="#E8364F"/>
+      </linearGradient>
+      <linearGradient id="tfBowl" x1="10" y1="18" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFF8F1"/>
+        <stop offset="100%" stop-color="#FFD8B8"/>
+      </linearGradient>
+    </defs>
+    <!-- Calorie progress ring track -->
+    <circle cx="18" cy="18" r="14.4" stroke="currentColor" stroke-opacity="0.16" stroke-width="3.1"/>
+    <!-- Glowing calorie progress arc -->
+    <circle cx="18" cy="18" r="14.4" stroke="url(#tfRing)" stroke-width="3.1" stroke-linecap="round" stroke-dasharray="64 28" transform="rotate(-90 18 18)"/>
+    <!-- Warm rising steam waves -->
+    <path d="M13.8 15.6C13.8 14 15.1 13.5 15.1 11.9" stroke="#FFB347" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M18 14.9C18 13.1 19.3 12.6 19.3 10.8" stroke="#FF8A3D" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M22.2 15.6C22.2 14 23.5 13.5 23.5 11.9" stroke="#FFB347" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Steaming katori / food bowl -->
+    <path d="M9.6 18.4H26.4C26.4 23.1 22.8 26.2 18 26.2C13.2 26.2 9.6 23.1 9.6 18.4Z" fill="url(#tfBowl)"/>
+    <!-- Bowl rim highlight & base -->
+    <rect x="9.2" y="17.6" width="17.6" height="1.6" rx="0.8" fill="#FFFFFF"/>
+    <rect x="14.2" y="26.8" width="7.6" height="1.6" rx="0.8" fill="#FFB347"/>
+    <!-- Fresh healthy green leaf -->
+    <path d="M26.2 4.6C29.4 4.8 31.6 7.2 31.4 10.4C28.2 10.2 26 7.8 26.2 4.6Z" fill="#22C55E"/>
+  </svg>`;
 }
 
 function googleSVG(){
@@ -974,7 +1067,7 @@ function googleSVG(){
 }
 
 // ---------- GOOGLE SIGN-IN & SUPABASE CLOUD SYNC ----------
-let AUTH_USER=null, AUTH_READY=!location.protocol.startsWith('http'), DEMO_PREVIEW=false, SYNC_STATE='idle', SUPA=null, WDK={}, WI_VAL=null, WI_OPEN=false, OB=null, OB_EDIT_NAME=false;
+let AUTH_USER=null, AUTH_READY=!location.protocol.startsWith('http'), DEMO_PREVIEW=false, AUTH_MODE='login', AUTH_BUSY=false, AUTH_MSG=null, AUTH_EMAIL='', AUTH_NAME='', SYNC_STATE='idle', SUPA=null, WDK={}, WI_VAL=null, WI_OPEN=false, OB=null, OB_EDIT_NAME=false;
 function syncKeyFromPath(p){
   if(p==='data/users/me/settings')return 'settings';
   if(p.startsWith('data/users/me/d-'))return p.slice('data/users/me/'.length);
@@ -1010,10 +1103,69 @@ function enterDemoPreview(){
   toast('Offline preview mode — deploy on GitHub Pages for Google sign-in');
   render();
 }
+function setAuthMode(m){
+  AUTH_MODE=m;AUTH_MSG=null;render();
+}
+async function submitEmailAuth(){
+  const sb=initSupa();
+  if(!sb){AUTH_MSG={type:'err',text:'Cloud auth is unavailable offline. Open ThaliFit on your live URL.'};return render();}
+  const email=($('#au-email')?.value||'').trim();
+  const pass=$('#au-pass')?.value||'';
+  const name=($('#au-name')?.value||'').trim();
+  AUTH_EMAIL=email;AUTH_NAME=name;
+  if(!email||!email.includes('@')){AUTH_MSG={type:'err',text:'Enter a valid email address.'};return render();}
+  if(pass.length<6){AUTH_MSG={type:'err',text:'Password must be at least 6 characters.'};return render();}
+  AUTH_BUSY=true;AUTH_MSG=null;render();
+  try{
+    if(AUTH_MODE==='signup'){
+      const redirectTo=location.protocol.startsWith('http')?(location.origin+location.pathname):undefined;
+      const {data,error}=await sb.auth.signUp({
+        email,password:pass,
+        options:{emailRedirectTo:redirectTo,data:{full_name:name||email.split('@')[0]}}
+      });
+      AUTH_BUSY=false;
+      if(error){AUTH_MSG={type:'err',text:error.message};return render();}
+      if(data?.session?.user){
+        AUTH_USER=data.session.user;
+        toast('Account created!');
+        await syncFromCloud(false);
+        return;
+      }
+      AUTH_MSG={type:'ok',text:'Account created! Check your inbox to confirm your email, then log in.'};
+      AUTH_MODE='login';
+      render();
+    }else{
+      const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+      AUTH_BUSY=false;
+      if(error){AUTH_MSG={type:'err',text:error.message};return render();}
+      if(data?.user){
+        AUTH_USER=data.user;
+        toast('Welcome back!');
+        await syncFromCloud(false);
+      }
+    }
+  }catch(e){
+    AUTH_BUSY=false;
+    AUTH_MSG={type:'err',text:'Could not reach the auth server. Check your internet connection.'};
+    render();
+  }
+}
+async function resetPassEmail(){
+  const sb=initSupa();
+  if(!sb)return toast('Unavailable offline');
+  const email=($('#au-email')?.value||AUTH_EMAIL||'').trim();
+  if(!email||!email.includes('@')){AUTH_MSG={type:'err',text:'Enter your email above first, then tap Forgot password.'};return render();}
+  AUTH_BUSY=true;AUTH_MSG=null;render();
+  const redirectTo=location.protocol.startsWith('http')?(location.origin+location.pathname):undefined;
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo});
+  AUTH_BUSY=false;
+  AUTH_MSG=error?{type:'err',text:error.message}:{type:'ok',text:'Password reset link sent! Check your email inbox.'};
+  render();
+}
 async function signOutGoogle(){
   const sb=initSupa();
   if(sb)await sb.auth.signOut().catch(()=>{});
-  AUTH_USER=null;DEMO_PREVIEW=false;SYNC_STATE='idle';OB=null;
+  AUTH_USER=null;DEMO_PREVIEW=false;SYNC_STATE='idle';OB=null;AUTH_MSG=null;
   toast('Signed out');
   render();
 }
@@ -1210,28 +1362,45 @@ const ACT=[['Mostly sitting',1.2],['Light (walks, 1–3 workouts/wk)',1.375],['M
 function vAuthGate(){
   const offline=!location.protocol.startsWith('http');
   if(!AUTH_READY&&!offline){
-    return `<div class="auth-gate"><div class="auth-gate-top"><span class="spark">${sparkSVG()} ThaliFit</span>${themeSwitcher()}</div><div class="auth-gate-center"><div class="gate-emblem">${sparkSVG()}</div><h1 class="gate-title">ThaliFit</h1><p class="gate-sub">Checking your Google session…</p></div><div class="gate-foot">Encrypted cloud sync via Supabase</div></div>`;
+    return `<div class="auth-gate"><div class="auth-gate-top"><span class="spark">${sparkSVG()} ThaliFit</span>${themeSwitcher()}</div><div class="auth-gate-center"><div class="gate-emblem">${sparkSVG()}</div><h1 class="gate-title">ThaliFit</h1><p class="gate-sub">Restoring your account…</p></div><div class="gate-foot">Encrypted cloud sync via Supabase</div></div>`;
   }
+  const isUp=AUTH_MODE==='signup';
   return `<div class="auth-gate">
     <div class="auth-gate-top">
       <span class="spark">${sparkSVG()} ThaliFit</span>
       ${themeSwitcher()}
     </div>
-    <div class="auth-gate-center">
+    <div class="auth-gate-center" style="padding:18px 4px 10px">
       <div class="gate-emblem">${sparkSVG()}</div>
       <h1 class="gate-title">ThaliFit</h1>
-      <p class="gate-sub">Calorie tracking built for how India eats — sign in with Google to unlock your diary and keep every meal synced across devices.</p>
-      <div class="gate-pills">
-        <span class="gate-pill">🍛 Katori &amp; roti portions</span>
-        <span class="gate-pill">⚡ Live nutrition score</span>
-        <span class="gate-pill">☁️ Multi-device sync</span>
+      <p class="gate-sub" style="margin-bottom:14px">Calorie tracking for how India eats — synced across every device.</p>
+      <div class="gate-pills" style="margin-bottom:6px">
+        <span class="gate-pill">🍛 Katori &amp; roti units</span>
+        <span class="gate-pill">⚡ Nutrition score</span>
+        <span class="gate-pill">☁️ Cloud sync</span>
       </div>
-      <div class="gate-cta-wrap">
-        <button type="button" class="gbtn gbtn-hero" onclick="signInGoogle()">${googleSVG()}<span>Continue with Google</span></button>
-        ${offline?`<div><button type="button" class="gate-demo-link" onclick="enterDemoPreview()">Preview offline demo (local sandbox only)</button></div>`:''}
+      <div class="auth-box">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="${!isUp?'on':''}" onclick="setAuthMode('login')">Log in</button>
+          <button type="button" class="${isUp?'on':''}" onclick="setAuthMode('signup')">Sign up</button>
+        </div>
+        <button type="button" class="gbtn gbtn-hero" style="min-height:48px;font-size:15px" onclick="signInGoogle()">${googleSVG()}<span>Continue with Google</span></button>
+        <div class="auth-div">or ${isUp?'sign up':'log in'} with email</div>
+        ${AUTH_MSG?`<div class="auth-msg ${AUTH_MSG.type}">${E(AUTH_MSG.text)}</div>`:''}
+        <form onsubmit="event.preventDefault();submitEmailAuth()">
+          ${isUp?`<div class="auth-field"><input id="au-name" type="text" autocomplete="name" placeholder="Full name" value="${E(AUTH_NAME)}"></div>`:''}
+          <div class="auth-field"><input id="au-email" type="email" autocomplete="email" placeholder="Email address" value="${E(AUTH_EMAIL)}" required></div>
+          <div class="auth-field"><input id="au-pass" type="password" autocomplete="${isUp?'new-password':'current-password'}" placeholder="${isUp?'Create password (6+ characters)':'Password'}" minlength="6" required></div>
+          <button type="submit" class="auth-submit" ${AUTH_BUSY?'disabled':''}>${AUTH_BUSY?'Please wait…':isUp?'Create account →':'Log in →'}</button>
+        </form>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap">
+          ${!isUp?`<button type="button" class="auth-link" onclick="resetPassEmail()">Forgot password?</button>`:`<span class="mut" style="font-size:12px">Already have an account?</span>`}
+          <button type="button" class="auth-link" style="color:var(--acc)" onclick="setAuthMode('${isUp?'login':'signup'}')">${isUp?'Log in instead':'Create new account'}</button>
+        </div>
       </div>
+      ${offline?`<div><button type="button" class="gate-demo-link" onclick="enterDemoPreview()">Preview offline demo (local sandbox only)</button></div>`:''}
     </div>
-    <div class="gate-foot">Google sign-in is required to sync your meals, streak, and targets across phones &amp; laptops.</div>
+    <div class="gate-foot">Sign in with Google or email to sync your meals, streak, and targets across phones &amp; laptops.</div>
   </div>`;
 }
 function vLogin(){return `<section style="text-align:center;padding:36px 20px"><div style="margin-bottom:12px">${sparkSVG()}</div><h2>Welcome to ThaliFit</h2><p class="mut">${BT?'Couldn’t open storage on this device. Please reopen the app.':'Loading ThaliFit…'}</p></section>`}
