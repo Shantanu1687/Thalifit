@@ -17,6 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#030306" id="meta-theme-color">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root,
 :root[data-theme="neon"]{
@@ -792,6 +793,39 @@ input[type="range"].neon-range::-moz-range-thumb{
 }
 .gate-emblem svg{width:48px;height:48px}
 
+
+/* === BARCODE & AI PHOTO SCANNER === */
+.scan-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:4px;
+  padding:4px;border-radius:999px;
+  background:var(--input-bg);border:1px solid var(--line);
+  margin-bottom:14px;
+}
+.scan-tabs button{
+  min-height:36px;padding:6px 10px;font-size:13px;font-weight:700;
+  background:transparent;color:var(--mut);border:0;box-shadow:none;
+}
+.scan-tabs button:hover{transform:none;color:var(--fg);box-shadow:none}
+.scan-tabs button.on{
+  background:linear-gradient(135deg, var(--acc), var(--acc2));
+  color:#fff;box-shadow:0 3px 12px var(--glow);
+}
+#bc-reader{
+  width:100%;border-radius:18px;overflow:hidden;
+  border:1px solid var(--pill-border);background:#000;
+  margin:10px 0 12px;
+}
+#bc-reader video{border-radius:16px;width:100%!important;object-fit:cover}
+.scan-prod{
+  margin-top:12px;padding:14px;border-radius:20px;
+  background:var(--input-bg);border:1px solid var(--pill-border);
+}
+.scan-prod-hd{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.scan-prod-img{
+  width:56px;height:56px;border-radius:14px;object-fit:cover;
+  background:var(--card);border:1px solid var(--line);flex:none;
+}
+
 </style>
 <script>
 (function(){
@@ -1267,7 +1301,7 @@ function authCard(){
 
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2500)}
-function go(t){if(t!=tab)HS.push([tab,OS]);if(HS.length>25)HS.shift();tab=t;if(window.setWaveTab)window.setWaveTab(t);render();scrollTo(0,0)}
+function go(t){if(tab=='log'&&t!='log'&&typeof stopScan==='function')stopScan();if(t!=tab)HS.push([tab,OS]);if(HS.length>25)HS.shift();tab=t;if(window.setWaveTab)window.setWaveTab(t);render();scrollTo(0,0)}
 function isAuthed(){return !!AUTH_USER||DEMO_PREVIEW}
 function render(){
   if(admin&&location.hash=='#console')return vConsole();
@@ -1308,10 +1342,149 @@ function delE(id){D={entries:D.entries.filter(e=>e.id!=id)};saveD();render()}
 function saveMeal(m){const es=D.entries.filter(e=>e.m==m);S.saved=[...(S.saved||[]),{m,n:es.map(e=>e.n.split(' ')[0]).join('+').slice(0,30),items:es.map(({id,m,...r})=>r)}];saveS()}
 function useMeal(m,i){const s=S.saved.filter(x=>x.m==m)[i];D={entries:[...D.entries,...s.items.map((e,j)=>({...e,m,id:Date.now()+''+j}))]};saveD();render()}
 function units(f){return [...String(f.u||'').split('|').filter(Boolean).map(x=>x.split(':')),['grams','1']]}
+let SCAN_TAB='barcode', SCAN_ON=false, SCAN_INST=null, SC_MSG='', SC_PROD=null, SC_G=100, AI_KEY_EDIT=false;
+function getAIKey(){try{return localStorage.getItem('tf:gkey')||''}catch(e){return ''}}
+function saveAIKey(){
+  const v=($('#gkey-in')?.value||'').trim();
+  try{if(v)localStorage.setItem('tf:gkey',v);else localStorage.removeItem('tf:gkey')}catch(e){}
+  AI_KEY_EDIT=false;toast(v?'Gemini AI key saved on this device':'AI key cleared');render();
+}
+function setScanTab(t){
+  if(t!=='barcode')stopScan();
+  SCAN_TAB=t;render();
+}
+async function startScan(){
+  if(SCAN_ON)return;
+  if(!window.Html5Qrcode){SC_MSG='Scanner library is still loading — wait a second and tap again.';return render();}
+  SCAN_ON=true;SC_MSG='Opening rear camera…';SC_PROD=null;render();
+  setTimeout(async()=>{
+    try{
+      const el=document.getElementById('bc-reader');
+      if(!el){SCAN_ON=false;return;}
+      SCAN_INST=new Html5Qrcode('bc-reader');
+      await SCAN_INST.start(
+        {facingMode:'environment'},
+        {fps:10,qrbox:{width:250,height:130},aspectRatio:1.5},
+        (code)=>{
+          if(navigator.vibrate)navigator.vibrate(60);
+          stopScan();
+          lookupBarcode(code);
+        },
+        ()=>{}
+      );
+      SC_MSG='Point your camera at the product barcode';
+      const st=document.getElementById('sc-st');if(st)st.textContent=SC_MSG;
+    }catch(e){
+      SCAN_ON=false;
+      SC_MSG='Camera access blocked or unavailable. Allow camera permission in browser settings, or type the barcode below.';
+      render();
+    }
+  },60);
+}
+async function stopScan(){
+  SCAN_ON=false;
+  if(SCAN_INST){
+    const inst=SCAN_INST;SCAN_INST=null;
+    try{await inst.stop();await inst.clear();}catch(e){}
+  }
+}
+async function lookupBarcode(raw){
+  const code=String(raw||'').replace(/[^0-9]/g,'').trim();
+  if(code.length<6){SC_MSG='Enter a valid barcode (8–14 digits).';return render();}
+  SC_MSG='Looking up barcode '+code+'…';SC_PROD=null;render();
+  try{
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,brands,image_front_small_url,serving_size,serving_quantity,nutriments');
+    const j=await r.json();
+    if(j.status!==1||!j.product){
+      SC_MSG='Barcode '+code+' isn’t in Open Food Facts yet. Tap "+ Add your own food" below or switch to Snap Label.';
+      return render();
+    }
+    const pr=j.product,nu=pr.nutriments||{};
+    const kcal100=+(nu['energy-kcal_100g']||nu['energy-kcal']||(nu['energy-kj_100g']?nu['energy-kj_100g']/4.184:0))||0;
+    const p100=+(nu.proteins_100g||0),c100=+(nu.carbohydrates_100g||0),f100=+(nu.fat_100g||0);
+    const name=[pr.brands,pr.product_name].filter(Boolean).join(' · ')||('Product '+code);
+    const serv=Math.round(+(pr.serving_quantity)||100);
+    SC_G=serv>0&&serv<=500?serv:100;
+    SC_PROD={code,n:name.slice(0,70),img:pr.image_front_small_url||'',servLabel:pr.serving_size||(SC_G+' g'),per:{k:r1(kcal100),p:r1(p100),c:r1(c100),f:r1(f100)}};
+    SC_MSG='';
+    render();
+  }catch(e){
+    SC_MSG='Could not reach Open Food Facts. Check your internet connection and try again.';
+    render();
+  }
+}
+function logScanned(){
+  if(!SC_PROD)return;
+  const g=Math.max(1,+SC_G||100),m=mac(SC_PROD.per,g/100);
+  if(!(S.custom||[]).some(x=>x.n===SC_PROD.n)){
+    S.custom=[...(S.custom||[]),{id:'bc'+SC_PROD.code,n:SC_PROD.n,u:'serving:'+g,k:SC_PROD.per.k,p:SC_PROD.per.p,c:SC_PROD.per.c,f:SC_PROD.per.f}];
+    saveS();
+  }
+  addE({n:SC_PROD.n,g,...m,src:'Barcode'});
+  SC_PROD=null;SC_MSG='';render();
+}
+function vScanner(){
+  const mealSel=`<select onchange="LM=this.value;render()" style="padding:6px 10px;font-size:13px">${MEALS.map(m=>`<option ${m==LM?'selected':''}>${m}</option>`).join('')}</select>`;
+  const header=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">⚡ Scan Food</h3>${mealSel}</div>
+  <div class="scan-tabs" role="tablist">
+    <button type="button" class="${SCAN_TAB==='barcode'?'on':''}" onclick="setScanTab('barcode')">📦 Barcode</button>
+    <button type="button" class="${SCAN_TAB==='photo'?'on':''}" onclick="setScanTab('photo')">📷 Plate / Label</button>
+  </div>`;
+  if(SCAN_TAB==='barcode'){
+    let prodCard='';
+    if(SC_PROD){
+      const m=mac(SC_PROD.per,SC_G/100);
+      prodCard=`<div class="scan-prod">
+        <div class="scan-prod-hd">
+          ${SC_PROD.img?`<img class="scan-prod-img" src="${E(SC_PROD.img)}" alt="">`:`<div class="tile ft">📦</div>`}
+          <div style="flex:1;min-width:0"><b>${E(SC_PROD.n)}</b><div class="mut">Pack serving: ${E(SC_PROD.servLabel)} · #${E(SC_PROD.code)}</div></div>
+          <button type="button" class="o" style="min-height:30px;padding:4px 10px" onclick="SC_PROD=null;render()">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0">
+          <span class="stp"><button type="button" class="sb" onclick="SC_G=Math.max(5,SC_G-10);render()">−</button><b id="sc-gv">${SC_G} g</b><button type="button" class="sb" onclick="SC_G=Math.min(1000,SC_G+10);render()">+</button></span>
+          <input type="range" class="neon-range" min="10" max="300" step="5" value="${Math.min(300,SC_G)}" oninput="SC_G=+this.value;render()">
+        </div>
+        <p style="margin:8px 0 12px">${nut(m)}</p>
+        <button type="button" style="width:100%" onclick="logScanned()">Add to ${LM} &amp; save</button>
+      </div>`;
+    }
+    return `<section>${header}
+      <p class="mut" style="margin:0 0 10px">Scan any packaged food barcode (Maggi, Amul, Yogabar, MuscleBlaze, etc.) — works free with your phone camera.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        ${SCAN_ON
+          ?`<button type="button" class="o" onclick="stopScan();render()">Stop camera</button>`
+          :`<button type="button" onclick="startScan()">📷 Start barcode scanner</button>`}
+      </div>
+      ${SCAN_ON?`<div id="bc-reader"></div>`:''}
+      <div style="display:flex;gap:8px">
+        <input id="bc-man" type="text" inputmode="numeric" placeholder="Or type barcode number…" style="flex:1" onkeydown="if(event.key==='Enter')lookupBarcode(this.value)">
+        <button type="button" class="o" onclick="lookupBarcode($('#bc-man').value)">Lookup</button>
+      </div>
+      ${SC_MSG?`<p class="mut" id="sc-st" style="margin:10px 0 0">${E(SC_MSG)}</p>`:''}
+      ${prodCard}
+    </section>`;
+  }
+  const hasKey=!!getAIKey();
+  const keyUI=(!hasKey||AI_KEY_EDIT)
+    ?`<div class="scan-prod" style="margin-top:8px">
+      <b>Connect free Gemini AI Vision</b>
+      <p class="mut" style="margin:4px 0 10px">Paste a free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Google AI Studio</a> to scan Indian plates &amp; nutrition labels. Saved privately only on your device.</p>
+      <div style="display:flex;gap:8px"><input id="gkey-in" type="password" placeholder="AIza…" value="${E(getAIKey())}" style="flex:1"><button type="button" onclick="saveAIKey()">Save</button>${hasKey?`<button type="button" class="o" onclick="AI_KEY_EDIT=false;render()">Cancel</button>`:''}</div>
+    </div>`
+    :`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <label class="lbl">📷 Snap plate or label<input type="file" accept="image/*" capture="environment" hidden onchange="snap(this.files[0])"></label>
+      <button type="button" class="o" style="min-height:32px;padding:4px 12px;font-size:12px" onclick="AI_KEY_EDIT=true;render()">AI key ✓</button>
+    </div>`;
+  return `<section>${header}
+    <p class="mut" style="margin:0 0 10px">Take a photo of your thali, home-cooked plate, or a pack’s Nutrition Facts table — AI estimates foods and macros for you to check.</p>
+    ${keyUI}
+    ${vPhoto()}
+  </section>`;
+}
 function vLog(){let pick='';
 if(PK){const f=allF().find(x=>x.id==PK.id),m=mac(f,PK.g/100);pick=`<section id="pick"><h3>${E(fe(f))} ${E(f.n)}</h3><select onchange="PK.u=+this.value;PK.q=PK.u==1?100:1;PK.g=PK.u==1?100:PK.u;render()">${units(f).map(([l,g])=>`<option value="${+g}" ${+g==PK.u?'selected':''}>${E(l)}${l=='grams'?'':' ('+g+' g)'}</option>`).join('')}</select>
 <div style="display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap"><span class="stp"><button class="sb" onclick="stepQ(-1)">−</button><b>${PK.u==1?PK.g+' g':PK.q}</b><button class="sb" onclick="stepQ(1)">+</button></span><span class="mut">= <input type="number" value="${PK.g}" style="width:76px" onchange="PK.g=+this.value;render()"> g (assumed weight, editable)</span></div><p>${nut(m)}</p><button onclick="logPK()">Add to ${LM}</button></section>`}
-return `<section><h3>📷 Snap your plate</h3><p class="mut">Take or choose a photo; we’ll detect the foods and estimate portions for you to check.</p><label class="lbl">Take photo<input type="file" accept="image/*" capture="environment" hidden onchange="snap(this.files[0])"></label>${vPhoto()}</section><section><h3>Search food</h3><div style="display:flex;gap:8px;margin-bottom:10px"><select onchange="LM=this.value">${MEALS.map(m=>`<option ${m==LM?'selected':''}>${m}</option>`).join('')}</select><input id="q" type="search" autocomplete="off" style="flex:1" placeholder="Search vada pav, misal, bhakri, poha…" value="${E(LQ)}" oninput="LQ=this.value;$('#lres').innerHTML=lres()"></div><div id="lres">${lres()}</div></section>${pick}`}
+return `${vScanner()}<section><h3>Search food</h3><div style="display:flex;gap:8px;margin-bottom:10px"><select onchange="LM=this.value">${MEALS.map(m=>`<option ${m==LM?'selected':''}>${m}</option>`).join('')}</select><input id="q" type="search" autocomplete="off" style="flex:1" placeholder="Search vada pav, misal, bhakri, poha…" value="${E(LQ)}" oninput="LQ=this.value;$('#lres').innerHTML=lres()"></div><div id="lres">${lres()}</div></section>${pick}`}
 let CF=0;
 function custForm(){return `<div class="card" style="margin-top:8px"><b>Add your own food</b><div class="fm">Food<input id="cn" value="${E(LQ)}">Calories<input id="ck" type="number" inputmode="decimal">Protein (g)<input id="cp" type="number" inputmode="decimal">Carbs (g)<input id="cc" type="number" inputmode="decimal">Fat (g)<input id="cf" type="number" inputmode="decimal">Weight eaten (g)<input id="cg" type="number" value="100"></div><p class="mut">Enter the numbers for the amount you ate (from the pack label, or your best estimate). It will be saved so you can search it again.</p><button onclick="addCust()">Log &amp; save</button> <button class="o" onclick="CF=0;render()">Cancel</button></div>`}
 function addCust(){const v=id=>+$('#'+id).value||0,n=$('#cn').value.trim(),g=v('cg')||100,k=v('ck');if(!n||!k)return toast('Add a name and calories');const x=100/g;
@@ -1532,10 +1705,48 @@ function saveProf(){
 }
 function planCard(){if(!S.prof)return '';const pl=plan(S.prof);return `<section><h3>My plan · ${GL[pl.g]}</h3><p><b>${S.goal} kcal</b> and <b>${S.prot} g protein</b> a day → ${pl.rate}</p><p class="mut">BMI ${pl.bmi} · resting burn ${pl.bmr} kcal · daily burn ≈${pl.tdee} kcal · safety floor ${pl.floor} kcal</p>${pl.notes.map(n=>`<div class="warn">🛡️ ${n}</div>`).join('')}<p class="mut">These are estimates, not medical advice. If you have a health condition, are pregnant, or have a history of disordered eating, please check with a doctor.</p><button class="o" onclick="go('onb')">Edit profile &amp; goal</button></section>`}
 function vPhoto(){return PH?`<p class="mut">${E(PH)}</p>`:PHR.length?PHR.map((d,i)=>`<div class="row"><span style="flex:1">${E(d.n)}</span><input type="number" value="${d.g}" style="width:70px" onchange="PHR[${i}].g=+this.value;render()"> g ${nut(mac(d.per,d.g/100))}<button class="o" onclick="PHR.splice(${i},1);render()">✕</button></div>`).join('')+`<p class="mut">AI estimate from your photo. Check names and grams before logging.</p><button onclick="PHR.forEach(d=>addE({n:d.n,g:d.g,...mac(d.per,d.g/100),src:'Photo · AI estimate'}));PHR=[];render()">Log all to ${LM}</button>`:''}
-async function snap(f){if(!f)return;const s=await claude.use('sample');if(!s)return toast('Photo detection isn’t available here');PH='Looking at your plate…';PHR=[];render();
-try{const r=await s.json([{role:'user',content:`You estimate Indian meals from photos. Known foods (id=name): ${C.foods.filter(on).map(f=>f.id+'='+f.n).join('; ')}. List each food visible with estimated grams on the plate. Use a known id when it matches, else null with your per-100 g estimates. Reply ONLY JSON: {"items":[{"id":"f1 or null","name":"food","grams":120,"kcal100":0,"p100":0,"c100":0,"f100":0}]}`}],{images:[f]});
-PHR=(r.items||[]).map(x=>{const k=allF().find(f=>f.id==x.id);return{n:k?k.n:String(x.name||'Food'),g:Math.round(+x.grams||100),per:k?{k:k.k,p:k.p,c:k.c,f:k.f}:{k:+x.kcal100||0,p:+x.p100||0,c:+x.c100||0,f:+x.f100||0}}});PH=PHR.length?'':'No food found. Try a clearer photo.'}
-catch(e){PH=e.code=='not_granted'?'Photo detection was not allowed.':'Couldn’t analyse the photo. Please try again.'}render()}
+function imgToJpegB64(file){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{
+      URL.revokeObjectURL(u);
+      const max=1024,sc=Math.min(1,max/Math.max(im.width,im.height));
+      const cv=document.createElement('canvas');
+      cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+      res(cv.toDataURL('image/jpeg',0.82).split(',')[1]);
+    };
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Could not read image'))};
+    im.src=u;
+  });
+}
+async function snap(f){
+  if(!f)return;
+  const key=getAIKey();
+  if(!key){AI_KEY_EDIT=true;toast('Paste your free Gemini API key first');return render();}
+  PH='Analysing your photo with Gemini Vision…';PHR=[];render();
+  try{
+    const b64=await imgToJpegB64(f);
+    const prompt=`You estimate Indian meals AND read packaged food nutrition labels from photos. Known foods (id=name): ${C.foods.filter(on).slice(0,120).map(x=>x.id+'='+x.n).join('; ')}. If it is a meal/plate, list each visible food with estimated grams. If it is a Nutrition Facts label or food pack, extract the product name, serving grams, and per-100g macros. Reply ONLY valid JSON with no markdown fences: {"items":[{"id":null,"name":"food name","grams":120,"kcal100":150,"p100":5,"c100":20,"f100":4}]}`;
+    const resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],
+        generationConfig:{responseMimeType:'application/json'}
+      })
+    });
+    const j=await resp.json();
+    if(!resp.ok||j.error)throw new Error(j.error?.message||'API error');
+    const txt=(j.candidates?.[0]?.content?.parts?.[0]?.text||'').replace(/```json|```/g,'').trim();
+    const r=JSON.parse(txt);
+    PHR=(r.items||[]).map(x=>{const k=allF().find(y=>y.id==x.id);return{n:k?k.n:String(x.name||'Food'),g:Math.round(+x.grams||100),per:k?{k:k.k,p:k.p,c:k.c,f:k.f}:{k:+x.kcal100||0,p:+x.p100||0,c:+x.c100||0,f:+x.f100||0}}});
+    PH=PHR.length?'':'No food or nutrition label detected. Try a clearer photo.';
+  }catch(e){
+    PH='Could not analyse photo: '+(e.message||'check your Gemini API key and try again.');
+  }
+  render();
+}
 
 // ---------- TODAY ----------
 const MI={Breakfast:'☕',Lunch:'🍱',Dinner:'🍲',Snacks:'🍎'},DN='SMTWTFS';
@@ -1723,7 +1934,7 @@ function selDay(k){if(k>dk())return;WD[DK]=D.entries.length?1:0;DK=k;D={entries:
 function shift(n){const d=pd(DK);d.setDate(d.getDate()+n);selDay(dk(d))}
 let HS=[];
 function bk(){if(!isAuthed()||!uid||(SR&&!S.prof)||tab=='home'||tab=='onb')return '';const T={progress:'Progress',order:OS?sel(OS).n:'Order food',shop:'Supplements',more:'More',log:'Add food',orders:'My orders',recipes:'Recipes'};return `<div class="bk"><button onclick="goBack()" aria-label="Back">←</button><b>${E(T[tab]||'')}</b></div>`}
-function goBack(){if(tab=='order'&&OS){OS=null;render();return}if(tab=='log'&&PK){PK=null;render();return}const p=HS.pop();tab=p?p[0]:'home';OS=p?p[1]:null;render();scrollTo(0,0)}
+function goBack(){if(tab=='log'&&typeof stopScan==='function')stopScan();if(tab=='order'&&OS){OS=null;render();return}if(tab=='log'&&PK){PK=null;render();return}const p=HS.pop();tab=p?p[0]:'home';OS=p?p[1]:null;render();scrollTo(0,0)}
 function stepQ(d){if(PK.u==1){PK.g=Math.max(5,PK.g+25*d)}else{PK.q=Math.max(0.5,r1(PK.q+0.5*d));PK.g=Math.round(PK.q*PK.u)}render()}
 function stepE(id,d){const e=D.entries.find(x=>x.id==id);if(!e)return;const small=e.g<=4,st=small?0.5:Math.max(5,Math.round(e.g*0.2/5)*5);editE(id,Math.max(small?0.5:5,r1(e.g+d*st)))}
 function cq(id,d){const c=cart.items.find(x=>x.id==id);if(!c)return;c.q+=d;if(c.q<1)cart.items=cart.items.filter(x=>x.id!=id);if(!cart.items.length)CO=0;render()}
